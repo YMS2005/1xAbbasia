@@ -846,7 +846,7 @@ def user_profile(conn: sqlite3.Connection, uid: int) -> dict | None:
                SELECT u.id, u.points,
                       COALESCE(SUM(CASE WHEN b.payout IS NOT NULL THEN b.payout - b.amount END), 0) AS net
                FROM users u LEFT JOIN bets b ON b.user_id = u.id
-               WHERE u.removed_at IS NULL
+               WHERE u.removed_at IS NULL AND u.role = 'guest'
                GROUP BY u.id
            ) ranked
            WHERE ranked.points > ? OR (ranked.points = ? AND ranked.net > ?)""",
@@ -962,7 +962,7 @@ def season_standings(conn: sqlite3.Connection, start: datetime, end: datetime, l
            JOIN markets m ON m.id = b.market_id
            JOIN users u ON u.id = b.user_id
            WHERE m.status = 'settled' AND m.settled_at >= ? AND m.settled_at < ?
-             AND u.removed_at IS NULL
+             AND u.removed_at IS NULL AND u.role = 'guest'
            GROUP BY u.id
            ORDER BY net DESC, wins DESC, u.id ASC
            LIMIT ?""",
@@ -1386,7 +1386,7 @@ def leaderboard():
                   COALESCE(SUM(CASE WHEN b.payout > b.amount THEN 1 END), 0) AS wins
            FROM users u
            LEFT JOIN bets b ON b.user_id = u.id
-           WHERE u.removed_at IS NULL
+           WHERE u.removed_at IS NULL AND u.role = 'guest'
            GROUP BY u.id
            ORDER BY u.points DESC, net DESC, u.id ASC
            LIMIT 100"""
