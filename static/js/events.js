@@ -526,6 +526,9 @@ async function rouletteSpin() {
   renderAll();
   const wheel = document.querySelector(".roulette-wheel");
   if (wheel) {
+    wheel.style.transition = "none";
+    wheel.style.transform = `rotate(${current}deg)`;
+    void wheel.offsetWidth;
     wheel.style.transition = "transform 4s cubic-bezier(0.17,0.67,0.12,0.99)";
     wheel.style.transform = `rotate(${target}deg)`;
   }
@@ -748,6 +751,7 @@ function onClick(event) {
         if (value !== undefined && value !== null && value !== "") bet.value = Number(value);
         state.rouletteBets = [...(state.rouletteBets || []), bet];
         renderAll();
+        toast(t("casino.roulette.betplaced"), "info");
         break;
       }
       case "rl-remove": {
