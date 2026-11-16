@@ -20,7 +20,7 @@ function loanPanel() {
     </div>
     <div class="loan-row">
       <span>${t("loan.interest")}</span>
-      <span>${Math.round((loan.interest || 1.1) * 100 - 100)}%</span>
+      <span>${Math.round((loan.interest || 1.1) * 250 - 250)}%</span>
     </div>
     <div class="form-row" style="margin-top:12px">
       <form data-form="loan-take" style="display:flex;gap:6px;flex:1">
