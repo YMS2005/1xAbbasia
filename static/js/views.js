@@ -44,6 +44,9 @@ function renderApp() {
     case "casino":
       app.innerHTML = casinoView();
       break;
+    case "updates":
+      app.innerHTML = changelogView();
+      break;
     case "leaderboard":
       app.innerHTML = leaderboardView();
       break;

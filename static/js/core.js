@@ -143,6 +143,8 @@ const state = {
   casinoTab: "blackjack",
   rouletteRotation: 0,
   rouletteSpinning: false,
+  rouletteBets: [],
+  rouletteChip: 10,
   filter: "all",
   authTab: "login",
   mktForm: null,

@@ -209,6 +209,22 @@ function marketFormView() {
         <input class="input" id="mkt-closes" name="closes_at" type="datetime-local" value="${esc(form.closes_at)}">
       </div>
     </div>
+    ${
+      form.category === "football"
+        ? `<div class="field">
+            <label>${t("admin.form.football_preset")}</label>
+            <select class="select" name="football_preset" data-role="football-preset">
+              <option value="">${t("admin.form.custom")}</option>
+              <option value="result">${t("admin.form.preset_result")}</option>
+              <option value="goals">${t("admin.form.preset_goals")}</option>
+              <option value="btts">${t("admin.form.preset_btts")}</option>
+              <option value="cards">${t("admin.form.preset_cards")}</option>
+              <option value="corners">${t("admin.form.preset_corners")}</option>
+              <option value="exact">${t("admin.form.preset_exact")}</option>
+            </select>
+          </div>`
+        : ""
+    }
     <div class="field">
       <span class="label">${t("admin.form.options")}</span>
       <div class="dyn-options" data-role="dyn-options">
@@ -256,7 +272,7 @@ function adminSettleBox(market) {
     "admin.settle"
   )}</button>
       ${canLock ? `<button type="button" class="btn btn-sm btn-ghost" data-action="lock" data-market="${market.id}">${t("admin.lock")}</button>` : ""}
-      <button type="button" class="btn btn-sm btn-danger" data-action="void" data-market="${market.id}">${t("admin.void")}</button>
+      <button type="button" class="btn btn-sm btn-danger" data-action="cancel-market" data-market="${market.id}">${t("admin.cancel_refund")}</button>
     </div>
   </div>`;
 }
@@ -295,8 +311,8 @@ function adminMarketRow(market) {
           ? `<button type="button" class="btn btn-sm btn-ghost" data-action="lock" data-market="${market.id}" ${
               market.status === "locked" ? "disabled" : ""
             }>${t("admin.lock")}</button>
-             <button type="button" class="btn btn-sm btn-danger" data-action="void" data-market="${market.id}">${t(
-               "admin.void"
+             <button type="button" class="btn btn-sm btn-danger" data-action="cancel-market" data-market="${market.id}">${t(
+               "admin.cancel_refund"
              )}</button>`
           : ""
       }

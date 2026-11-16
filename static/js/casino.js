@@ -144,10 +144,31 @@ function rouletteWheelSvg() {
   </svg>`;
 }
 
+function rouletteNumColor(n) {
+  if (n === 0) return "green";
+  const red = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+  return red.has(n) ? "red" : "black";
+}
+
 function rouletteView() {
   const last = state.casinoRoulette;
-  const bet = state.casinoRouletteBet || 10;
   const spinning = state.rouletteSpinning || false;
+  const chip = state.rouletteChip || 10;
+  const bets = state.rouletteBets || [];
+  const total = bets.reduce((s, b) => s + (b.amount || 0), 0);
+  // number grid
+  const nums = [];
+  for (let r = 0; r < 12; r++) {
+    const row = [r * 3 + 1, r * 3 + 2, r * 3 + 3];
+    nums.push(row);
+  }
+  const numGrid = nums.map((row) =>
+    row.map((n) => `<button type="button" class="rl-num ${rouletteNumColor(n)}" data-action="rl-add" data-type="number" data-value="${n}">${n}</button>`).join("")
+  ).join("");
+  const placed = bets.map((b, i) => {
+    const label = b.type === "number" ? `#${b.value}` : b.type === "dozen" ? `Dozen ${b.value}` : b.type === "column" ? `Col ${b.value}` : b.type;
+    return `<div class="rl-placed"><span>${label} · ${fmtNum(b.amount)} pts</span><button type="button" class="icon-btn" data-action="rl-remove" data-index="${i}">×</button></div>`;
+  }).join("");
   return `<section class="panel">
     <div class="panel-head">
       <h2 class="panel-title">${t("casino.roulette.title")}</h2>
@@ -155,35 +176,34 @@ function rouletteView() {
     </div>
     <div class="panel-pad" style="display:grid;gap:14px;justify-items:center">
       ${rouletteWheelSvg()}
-      ${last ? `<div class="winner-strip" style="font-size:14px">${t("casino.roulette.winnings")}: +${fmtNum(last.winnings)} pts · #${last.number}</div>` : `<div class="muted">${t("casino.roulette.empty")}</div>`}
-      <div class="slip" style="max-width:420px;width:100%">
-        <div class="field">
-          <label>${t("casino.roulette.bettype")}</label>
-          <select class="select" id="rl-type">
-            <option value="red">${t("casino.roulette.red")} (2×)</option>
-            <option value="black">${t("casino.roulette.black")} (2×)</option>
-            <option value="even">${t("casino.roulette.even")} (2×)</option>
-            <option value="odd">${t("casino.roulette.odd")} (2×)</option>
-            <option value="low">${t("casino.roulette.low")} (2×)</option>
-            <option value="high">${t("casino.roulette.high")} (2×)</option>
-            <option value="dozen">${t("casino.roulette.dozen")} (3×)</option>
-            <option value="column">${t("casino.roulette.column")} (3×)</option>
-            <option value="number">${t("casino.roulette.number")} (36×)</option>
-          </select>
-        </div>
-        <div class="field" id="rl-value-wrap" style="display:none">
-          <label>${t("casino.roulette.value")}</label>
-          <input class="input" id="rl-value" type="number" min="0" max="36" value="17">
-        </div>
-        <div class="field">
-          <label>${t("bet.stake")}</label>
-          <div class="stake-row">
-            <input class="input" id="rl-bet" type="number" min="1" value="${bet}">
-          </div>
-        </div>
-        <button type="button" class="btn btn-primary btn-lg btn-block" data-action="roulette-spin" ${spinning ? "disabled" : ""}>${t("casino.roulette.spin")}</button>
-        <p class="hint">${t("casino.roulette.hint")}</p>
+      ${last ? `<div class="winner-strip" style="font-size:14px">#${last.number} (${last.color}) · ${t("casino.roulette.winnings")}: +${fmtNum(last.winnings)} pts</div>` : `<div class="muted">${t("casino.roulette.empty")}</div>`}
+      <div class="rl-chip-row">
+        <label class="hint">${t("casino.roulette.chip")}</label>
+        <input class="input" id="rl-chip" type="number" min="1" value="${chip}" style="max-width:120px">
+        <button type="button" class="btn btn-ghost btn-sm" data-action="rl-clear">${t("casino.roulette.clear")}</button>
       </div>
+      <div class="rl-table">
+        <button type="button" class="rl-zero ${rouletteNumColor(0)}" data-action="rl-add" data-type="number" data-value="0">0</button>
+        <div class="rl-nums">${numGrid}</div>
+        <div class="rl-outsides">
+          <button type="button" class="rl-out" data-action="rl-add" data-type="dozen" data-value="1">1st 12 (3×)</button>
+          <button type="button" class="rl-out" data-action="rl-add" data-type="dozen" data-value="2">2nd 12 (3×)</button>
+          <button type="button" class="rl-out" data-action="rl-add" data-type="dozen" data-value="3">3rd 12 (3×)</button>
+          <button type="button" class="rl-out" data-action="rl-add" data-type="low">${t("casino.roulette.low")} (2×)</button>
+          <button type="button" class="rl-out" data-action="rl-add" data-type="even">${t("casino.roulette.even")} (2×)</button>
+          <button type="button" class="rl-out red" data-action="rl-add" data-type="red">${t("casino.roulette.red")} (2×)</button>
+          <button type="button" class="rl-out black" data-action="rl-add" data-type="black">${t("casino.roulette.black")} (2×)</button>
+          <button type="button" class="rl-out" data-action="rl-add" data-type="odd">${t("casino.roulette.odd")} (2×)</button>
+          <button type="button" class="rl-out" data-action="rl-add" data-type="high">${t("casino.roulette.high")} (2×)</button>
+          <button type="button" class="rl-out" data-action="rl-add" data-type="column" data-value="1">Col 1 (3×)</button>
+          <button type="button" class="rl-out" data-action="rl-add" data-type="column" data-value="2">Col 2 (3×)</button>
+          <button type="button" class="rl-out" data-action="rl-add" data-type="column" data-value="3">Col 3 (3×)</button>
+        </div>
+      </div>
+      <div class="rl-placed-list">${placed || `<p class="hint">${t("casino.roulette.nobets")}</p>`}</div>
+      <div class="hint">${t("casino.roulette.total")}: ${fmtNum(total)} pts</div>
+      <button type="button" class="btn btn-primary btn-lg btn-block" data-action="roulette-spin" ${spinning || bets.length === 0 ? "disabled" : ""}>${t("casino.roulette.spin")}</button>
+      <p class="hint">${t("casino.roulette.hint")}</p>
     </div>
   </section>`;
 }

@@ -505,15 +505,14 @@ async function slotSpin() {
 }
 
 async function rouletteSpin() {
-  const type = $("#rl-type").value;
-  const amount = Math.floor(Number($("#rl-bet").value || 0));
-  const bet = { type, amount };
-  if (type === "number" || type === "dozen" || type === "column") {
-    bet.value = Number($("#rl-value").value || 0);
+  const bets = state.rouletteBets || [];
+  if (!bets.length) {
+    toast(t("casino.roulette.nobets"), "error");
+    return;
   }
   state.rouletteSpinning = true;
   renderAll();
-  const result = await api("/casino/roulette/spin", { method: "POST", body: { bets: [bet] } });
+  const result = await api("/casino/roulette/spin", { method: "POST", body: { bets } });
   await syncMe();
   const idx = ROULETTE_WHEEL.indexOf(result.number);
   const step = 360 / ROULETTE_WHEEL.length;
@@ -527,7 +526,7 @@ async function rouletteSpin() {
   state.rouletteRotation = target;
   setTimeout(() => {
     state.casinoRoulette = { number: result.number, color: result.color, winnings: result.winnings };
-    state.casinoRouletteBet = amount;
+    state.rouletteBets = [];
     state.rouletteSpinning = false;
     renderAll();
     if (result.winnings > 0) toast(t("casino.roulette.toast.win", { n: fmtNum(result.winnings) }), "success");
@@ -549,6 +548,26 @@ async function handleLoanRepay(form) {
   toast(t("loan.repaid", { n: fmtNum(result.amount) }), "success");
   form.reset();
   await refreshRoute({ silent: true, force: true });
+}
+
+async function handleCancelMarket(marketId) {
+  const market = findMarket(marketId);
+  openConfirm({
+    title: t("admin.cancel_title"),
+    body: t("admin.cancel_body"),
+    okText: t("confirm.delete"),
+    danger: true,
+    onConfirm: async () => {
+      if (market && market.bet_count === 0) {
+        await api(`/admin/markets/${marketId}`, { method: "DELETE" });
+        toast(t("admin.deleted_ok"), "success");
+      } else {
+        const result = await api(`/admin/markets/${marketId}/void`, { method: "POST" });
+        toast(t("admin.void_ok", { n: fmtNum(result.refunded || 0) }), "success");
+      }
+      await refreshRoute({ silent: true, force: true });
+    },
+  });
 }
 
 async function handleClaimDaily() {
@@ -688,8 +707,8 @@ function onClick(event) {
       case "lock":
         handleLock(marketId);
         break;
-      case "void":
-        handleVoid(marketId);
+      case "cancel-market":
+        await handleCancelMarket(marketId);
         break;
       case "delete-market":
         handleDeleteMarket(marketId);
@@ -716,6 +735,28 @@ function onClick(event) {
         state.error = null;
         await refreshRoute({ force: true });
         break;
+      case "rl-add": {
+        const chip = Math.max(1, Math.floor(Number($("#rl-chip").value || state.rouletteChip || 10)));
+        state.rouletteChip = chip;
+        const type = actionEl.dataset.type;
+        const value = actionEl.dataset.value;
+        const bet = { type, amount: chip };
+        if (value !== undefined && value !== null && value !== "") bet.value = Number(value);
+        state.rouletteBets = [...(state.rouletteBets || []), bet];
+        renderAll();
+        break;
+      }
+      case "rl-remove": {
+        const idx = Number(actionEl.dataset.index);
+        state.rouletteBets = (state.rouletteBets || []).filter((_, i) => i !== idx);
+        renderAll();
+        break;
+      }
+      case "rl-clear": {
+        state.rouletteBets = [];
+        renderAll();
+        break;
+      }
       case "casino-tab":
         handleCasinoTab(actionEl.dataset.tab || "blackjack");
         break;
@@ -899,6 +940,23 @@ function onChange(event) {
   if (marketForm) {
     syncMarketForm(marketForm);
     if (target.name === "category") applyFootballRule();
+    if (target.name === "football_preset" && target.value) {
+      const presets = {
+        result: { title: "Who wins the match?", options: ["Home win", "Draw", "Away win"] },
+        goals: { title: "Total goals Over/Under 2.5?", options: ["Over 2.5", "Under 2.5"] },
+        btts: { title: "Both teams to score?", options: ["Yes", "No"] },
+        cards: { title: "Total cards Over/Under 4.5?", options: ["Over 4.5", "Under 4.5"] },
+        corners: { title: "Total corners Over/Under 9.5?", options: ["Over 9.5", "Under 9.5"] },
+        exact: { title: "Exact final score?", options: ["1-0", "2-0", "2-1", "1-1", "0-0"] },
+      };
+      const p = presets[target.value];
+      if (p) {
+        if (marketForm.elements.title) marketForm.elements.title.value = p.title;
+        state.mktForm.title = p.title;
+        state.mktForm.options = p.options.slice();
+        renderDynOptions();
+      }
+    }
   }
 }
 

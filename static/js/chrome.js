@@ -37,6 +37,7 @@ function renderHeader() {
         ${navLink("casino", "#/casino", "nav.casino")}
         ${navLink("leaderboard", "#/leaderboard", "nav.board")}
         ${navLink("hall", "#/hall", "nav.hall")}
+        ${navLink("updates", "#/updates", "nav.updates")}
         ${navLink("wallet", "#/wallet", "nav.wallet")}
         ${user.role === "admin" ? navLink("admin", "#/admin", "nav.admin") : ""}
       </nav>`
@@ -195,6 +196,7 @@ function parseHash() {
   if (name === "player" && param) return { name: "player", id: Number(param) };
   if (name === "hall") return { name: "hall", id: null };
   if (name === "casino") return { name: "casino", id: null };
+  if (name === "updates") return { name: "updates", id: null };
   if (["home", "markets", "leaderboard", "wallet", "admin", "login"].includes(name)) {
     return { name, id: null };
   }
