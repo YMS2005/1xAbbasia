@@ -30,6 +30,10 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("DATA_DIR", BASE_DIR / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = Path(os.environ.get("DB_PATH", DATA_DIR / "abbasia.db"))
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+USE_PG = bool(DATABASE_URL)
 
 STARTING_POINTS = int(os.environ.get("STARTING_POINTS", "1000"))
 DAILY_BONUS = int(os.environ.get("DAILY_BONUS", "100"))
@@ -249,8 +253,76 @@ def parse_iso(value: str) -> datetime | None:
     return dt.astimezone(timezone.utc)
 
 
-def get_db() -> sqlite3.Connection:
-    if "db" not in g:
+def _pg_sql(sql: str) -> str:
+    sql = sql.replace("BEGIN IMMEDIATE", "BEGIN")
+    sql = sql.replace("COLLATE NOCASE", "")
+    out = []
+    in_single = in_double = False
+    for ch in sql:
+        if ch == "'" and not in_double:
+            in_single = not in_single
+            out.append(ch)
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+            out.append(ch)
+        elif ch == "?" and not in_single and not in_double:
+            out.append("%s")
+        else:
+            out.append(ch)
+    sql = "".join(out)
+    upper = sql.upper()
+    if "INSERT OR IGNORE" in upper:
+        sql = sql.replace("INSERT OR IGNORE INTO", "INSERT INTO")
+        sql = sql.rstrip()
+        if not sql.upper().endswith("NOTHING"):
+            sql = sql.rstrip(";") + " ON CONFLICT DO NOTHING"
+    return sql
+
+
+def _pg_schema(sql: str) -> str:
+    sql = sql.replace("PRAGMA journal_mode = WAL;\n", "")
+    sql = sql.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+    sql = sql.replace("COLLATE NOCASE", "")
+    return sql
+
+
+class _PgConnection:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql, params=()):
+        return self._conn.cursor().execute(_pg_sql(sql), params)
+
+    def executescript(self, sql):
+        sql = _pg_schema(sql)
+        for stmt in sql.split(";"):
+            stmt = stmt.strip()
+            if stmt:
+                self._conn.cursor().execute(_pg_sql(stmt))
+        self._conn.commit()
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+    def cursor(self):
+        return self._conn.cursor()
+
+
+def get_db():
+    if "db" in g:
+        return g.db
+    if USE_PG:
+        import psycopg
+
+        conn = psycopg.connect(DATABASE_URL, row_factory=psycopg.rows.dict_row)
+        g.db = _PgConnection(conn)
+    else:
         conn = sqlite3.connect(DB_PATH, timeout=15, isolation_level=None)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
@@ -268,21 +340,30 @@ def close_db(_exc=None):
 @contextmanager
 def write_tx():
     conn = get_db()
-    conn.execute("BEGIN IMMEDIATE")
+    if not USE_PG:
+        conn.execute("BEGIN IMMEDIATE")
     try:
         yield conn
     except Exception:
-        conn.execute("ROLLBACK")
+        conn.rollback()
         raise
     else:
-        conn.execute("COMMIT")
+        conn.commit()
 
 
 def init_db() -> None:
-    conn = sqlite3.connect(DB_PATH, timeout=15, isolation_level=None)
-    conn.row_factory = sqlite3.Row
+    if USE_PG:
+        import psycopg
+
+        conn = _PgConnection(psycopg.connect(DATABASE_URL))
+    else:
+        conn = sqlite3.connect(DB_PATH, timeout=15, isolation_level=None)
+        conn.row_factory = sqlite3.Row
     try:
-        conn.executescript(SCHEMA)
+        if USE_PG:
+            conn.executescript(_pg_schema(SCHEMA))
+        else:
+            conn.executescript(SCHEMA)
         ensure_column(conn, "markets", "chat_enabled", "INTEGER NOT NULL DEFAULT 1")
         ensure_column(conn, "markets", "closed_announced", "INTEGER NOT NULL DEFAULT 0")
         ensure_column(conn, "users", "last_seen_at", "TEXT")
@@ -315,8 +396,13 @@ def init_db() -> None:
         conn.close()
 
 
-def ensure_column(conn: sqlite3.Connection, table: str, column: str, ddl: str) -> None:
-    cols = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+def ensure_column(conn, table: str, column: str, ddl: str) -> None:
+    if USE_PG:
+        cols = {r["column_name"] for r in conn.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = %s", (table,)
+        ).fetchall()}
+    else:
+        cols = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
     if column not in cols:
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
@@ -916,11 +1002,19 @@ def ensure_season(conn: sqlite3.Connection) -> None:
         if latest["closed_at"] is None:
             standings = season_standings(conn, parse_iso(latest["starts_at"]), end, 20)
             for row in standings:
-                conn.execute(
-                    "INSERT OR REPLACE INTO season_results (season_id, user_id, rank, points, wins) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (latest["id"], row["id"], row["rank"], row["points"], row["wins"]),
-                )
+                if USE_PG:
+                    conn.execute(
+                        "INSERT INTO season_results (season_id, user_id, rank, points, wins) "
+                        "VALUES (%s, %s, %s, %s, %s) "
+                        "ON CONFLICT (season_id, user_id) DO UPDATE SET rank=EXCLUDED.rank, points=EXCLUDED.points, wins=EXCLUDED.wins",
+                        (latest["id"], row["id"], row["rank"], row["points"], row["wins"]),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT OR REPLACE INTO season_results (season_id, user_id, rank, points, wins) "
+                        "VALUES (?, ?, ?, ?, ?)",
+                        (latest["id"], row["id"], row["rank"], row["points"], row["wins"]),
+                    )
             conn.execute("UPDATE seasons SET closed_at = ? WHERE id = ?", (iso(end), latest["id"]))
         days = max(1, int(_setting_from(conn, "season_days", "7")))
         conn.execute(
@@ -2390,6 +2484,8 @@ def export_csv(kind: str):
 @app.get("/api/admin/backup")
 @require_admin
 def download_backup():
+    if USE_PG:
+        return api_error("not_supported", 501)
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     stamp = now_utc().strftime("%Y%m%d-%H%M%S")
     name = f"abbasia-{stamp}.db"
