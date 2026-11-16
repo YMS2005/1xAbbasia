@@ -14,13 +14,17 @@ function loanPanel() {
       <span>${t("loan.borrowed")}</span>
       <span>${fmtNum(loan.loans || 0)} pts</span>
     </div>
+    ${loan.direct ? `<div class="loan-row">
+      <span>${t("loan.house_added")}</span>
+      <span>${fmtNum(loan.direct || 0)} pts</span>
+    </div>` : ""}
     <div class="loan-row">
       <span>${t("loan.repaid")}</span>
       <span>${fmtNum(loan.repayments || 0)} pts</span>
     </div>
     <div class="loan-row">
       <span>${t("loan.interest")}</span>
-      <span>${Math.round((loan.interest || 1.1) * 250 - 250)}%</span>
+      <span>${Math.round(((loan.interest || 1.1) - 1) * 100)}%</span>
     </div>
     <div class="form-row" style="margin-top:12px">
       <form data-form="loan-take" style="display:flex;gap:6px;flex:1">

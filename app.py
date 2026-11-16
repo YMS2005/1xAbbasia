@@ -2867,7 +2867,7 @@ def casino_roulette_spin():
 # Loans (no schema changes; tracked via existing ledger reasons)
 # ---------------------------------------------------------------------------
 
-LOAN_INTEREST = 1.1
+LOAN_INTEREST = 1.25
 LOAN_MAX_TOTAL = 10000
 LOAN_MAX_SINGLE = 5000
 
@@ -2875,6 +2875,10 @@ LOAN_MAX_SINGLE = 5000
 def _loan_totals(conn, uid):
     loans = conn.execute(
         "SELECT COALESCE(SUM(delta), 0) AS n FROM ledger WHERE user_id = ? AND reason = 'loan'",
+        (uid,),
+    ).fetchone()["n"]
+    direct = conn.execute(
+        "SELECT COALESCE(SUM(delta), 0) AS n FROM ledger WHERE user_id = ? AND reason = 'loan_direct'",
         (uid,),
     ).fetchone()["n"]
     repayments = conn.execute(
@@ -2885,10 +2889,10 @@ def _loan_totals(conn, uid):
         "SELECT COALESCE(SUM(-delta), 0) AS n FROM ledger WHERE user_id = ? AND reason = 'loan_waive'",
         (uid,),
     ).fetchone()["n"]
-    debt = int(round(loans * LOAN_INTEREST)) - repayments - waived
+    debt = int(round(loans * LOAN_INTEREST)) + direct - repayments - waived
     if debt < 0:
         debt = 0
-    return loans, repayments, waived, debt
+    return loans, direct, repayments, waived, debt
 
 
 @app.get("/api/loan")
@@ -2896,8 +2900,8 @@ def _loan_totals(conn, uid):
 def loan_status():
     uid = g.user["id"]
     conn = get_db()
-    loans, repayments, waived, debt = _loan_totals(conn, uid)
-    return jsonify({"loans": loans, "repayments": repayments, "waived": waived, "debt": debt, "interest": LOAN_INTEREST})
+    loans, direct, repayments, waived, debt = _loan_totals(conn, uid)
+    return jsonify({"loans": loans, "direct": direct, "repayments": repayments, "waived": waived, "debt": debt, "interest": LOAN_INTEREST})
 
 
 @app.post("/api/loan/take")
@@ -2912,7 +2916,7 @@ def loan_take():
         target = conn.execute("SELECT points FROM users WHERE id = ?", (uid,)).fetchone()
         if target is None:
             return api_error("not_found", 404)
-        _, _, _, debt = _loan_totals(conn, uid)
+        _, _, _, _, debt = _loan_totals(conn, uid)
         if debt + int(round(amount * LOAN_INTEREST)) > LOAN_MAX_TOTAL:
             return api_error("loan_limit", 409)
         balance = conn.execute(
@@ -2939,7 +2943,7 @@ def loan_repay():
         target = conn.execute("SELECT points FROM users WHERE id = ?", (uid,)).fetchone()
         if target is None:
             return api_error("not_found", 404)
-        _, _, _, debt = _loan_totals(conn, uid)
+        _, _, _, _, debt = _loan_totals(conn, uid)
         if debt <= 0:
             return api_error("no_debt", 409)
         amount = min(amount, debt, target["points"])
@@ -2967,19 +2971,20 @@ def admin_loans():
     ).fetchall()
     out = []
     for r in rows:
-        loans, repayments, waived, debt = _loan_totals(conn, r["id"])
-        if debt > 0 or loans > 0:
-            out.append({
-                "id": r["id"],
-                "username": r["username"],
-                "display_name": r["display_name"],
-                "points": r["points"],
-                "role": r["role"],
-                "loans": loans,
-                "repayments": repayments,
-                "waived": waived,
-                "debt": debt,
-            })
+        loans, direct, repayments, waived, debt = _loan_totals(conn, r["id"])
+        out.append({
+            "id": r["id"],
+            "username": r["username"],
+            "display_name": r["display_name"],
+            "points": r["points"],
+            "role": r["role"],
+            "loans": loans,
+            "direct": direct,
+            "repayments": repayments,
+            "waived": waived,
+            "debt": debt,
+        })
+    out.sort(key=lambda x: (-x["debt"], x["username"].lower()))
     return jsonify({"loans": out})
 
 
@@ -2994,7 +2999,7 @@ def admin_loan_waive(uid):
         target = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
         if target is None or target["removed_at"]:
             return api_error("not_found", 404)
-        _, _, _, debt = _loan_totals(conn, uid)
+        _, _, _, _, debt = _loan_totals(conn, uid)
         if debt <= 0:
             return api_error("no_debt", 409)
         amount = min(amount, debt)
@@ -3009,27 +3014,22 @@ def admin_loan_waive(uid):
 @app.post("/api/admin/loans/<int:uid>/add")
 @require_admin
 def admin_loan_add(uid):
+    """Record debt on behalf of the House. Does not move points: the House
+    grants the credit from the Players page, then records it here as debt."""
     data = json_body()
     amount = as_int(data.get("amount"))
-    if amount is None or amount < 1 or amount > LOAN_MAX_SINGLE:
+    if amount is None or amount < 1:
         return api_error("amount_invalid")
     with write_tx() as conn:
         target = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
         if target is None or target["removed_at"]:
             return api_error("not_found", 404)
-        _, _, _, debt = _loan_totals(conn, uid)
-        if debt + int(round(amount * LOAN_INTEREST)) > LOAN_MAX_TOTAL:
-            return api_error("loan_limit", 409)
-        balance = conn.execute(
-            "UPDATE users SET points = points + ? WHERE id = ? RETURNING points", (amount, uid)
-        ).fetchone()["points"]
         conn.execute(
-            "INSERT INTO ledger (user_id, delta, balance_after, reason, created_at) VALUES (?, ?, ?, 'loan', ?)",
-            (uid, amount, balance, now_iso()),
+            "INSERT INTO ledger (user_id, delta, balance_after, reason, created_at) VALUES (?, ?, ?, 'loan_direct', ?)",
+            (uid, amount, target["points"], now_iso()),
         )
-        sync_achievements(conn, uid)
-        audit(conn, "loan_add", "loan", uid, f"{target['username']} +{amount}")
-    return jsonify({"ok": True, "amount": amount, "balance": balance})
+        audit(conn, "loan_add", "loan", uid, f"{target['username']} debt +{amount}")
+    return jsonify({"ok": True, "amount": amount})
 
 
 @app.get("/")

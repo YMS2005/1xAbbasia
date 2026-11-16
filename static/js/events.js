@@ -555,7 +555,7 @@ async function handleLoanTake(form) {
 async function handleLoanRepay(form) {
   const amount = Math.floor(Number(new FormData(form).get("amount") || 0));
   const result = await api("/loan/repay", { method: "POST", body: { amount } });
-  toast(t("loan.repaid", { n: fmtNum(result.amount) }), "success");
+  toast(t("loan.repaid_ok", { n: fmtNum(result.amount) }), "success");
   form.reset();
   await refreshRoute({ silent: true, force: true });
 }
