@@ -172,7 +172,7 @@
 
       "reason.admin_remove": "Removed by the House",
       "loan.title": "Loan",
-      "loan.sub": "Borrow points at 10% interest. Pay back anytime.",
+      "loan.sub": "Borrow points at {interest_rate}% interest. Pay back anytime.",
       "loan.debt": "Outstanding debt",
       "loan.borrowed": "Total borrowed",
       "loan.repaid": "Total repaid",
@@ -455,7 +455,7 @@
 
       "reason.admin_remove": "إزالة من البيت",
       "loan.title": "قرض",
-      "loan.sub": "استلف نقاطاً بفائدة ١٠٪. اسدد في أي وقت.",
+      "loan.sub": "استلف نقاطاً بفائدة {interest_rate}٪. اسدد في أي وقت.",
       "loan.debt": "الدين المتبقي",
       "loan.borrowed": "إجمالي المستلف",
       "loan.repaid": "إجمالي المسدد",
