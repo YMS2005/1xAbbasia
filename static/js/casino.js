@@ -115,8 +115,8 @@ function rouletteColor(n) {
 function rouletteWheelSvg() {
   const n = ROULETTE_WHEEL.length;
   const step = 360 / n;
-  const R = 130;
-  const cx = 150, cy = 150;
+  const R = 160;
+  const cx = 180, cy = 180;
   let segs = "";
   for (let i = 0; i < n; i++) {
     const num = ROULETTE_WHEEL[i];
@@ -136,11 +136,11 @@ function rouletteWheelSvg() {
   // outer ring
   segs += `<circle cx="${cx}" cy="${cy}" r="${R + 6}" fill="none" stroke="#444" stroke-width="3"/>`;
   segs += `<circle cx="${cx}" cy="${cy}" r="18" fill="#222" stroke="#666" stroke-width="2"/>`;
-  return `<svg width="300" height="300" viewBox="0 0 300 300" class="roulette-wheel-svg">
-    <g class="roulette-wheel" style="transform: rotate(${state.rouletteRotation || 0}deg); transform-origin: 150px 150px; transition: transform 4s cubic-bezier(0.17,0.67,0.12,0.99);">
+  return `<svg width="360" height="360" viewBox="0 0 360 360" class="roulette-wheel-svg">
+    <g class="roulette-wheel" style="transform: rotate(${state.rouletteRotation || 0}deg); transform-origin: 180px 180px; transition: transform 4s cubic-bezier(0.17,0.67,0.12,0.99);">
       ${segs}
     </g>
-    <polygon points="150,22 144,8 156,8" fill="#ffc857" />
+    <polygon points="180,14 174,30 186,30" fill="#ffc857" />
   </svg>`;
 }
 
@@ -206,7 +206,7 @@ function rouletteView() {
       </div>
       <div class="rl-placed-list">${placed || `<p class="hint">${t("casino.roulette.nobets")}</p>`}</div>
       <div class="hint">${t("casino.roulette.total")}: ${fmtNum(total)} pts</div>
-      <button type="button" class="btn btn-primary btn-lg btn-block" data-action="roulette-spin" ${spinning || bets.length === 0 ? "disabled" : ""}>${t("casino.roulette.spin")}</button>
+      <button type="button" class="btn btn-primary btn-lg" data-action="roulette-spin" ${spinning || bets.length === 0 ? "disabled" : ""}>${t("casino.roulette.spin")}</button>
       <p class="hint">${t("casino.roulette.hint")}</p>
         </div>
       </div>
