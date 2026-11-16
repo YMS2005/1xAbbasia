@@ -68,7 +68,7 @@ function applyFootballRule() {
    Admin shell
    -------------------------------------------------------------------------- */
 
-const ADMIN_TABS = ["overview", "bets", "announce", "guests", "audit", "invites", "settings"];
+const ADMIN_TABS = ["overview", "bets", "announce", "guests", "audit", "invites", "loans", "settings"];
 
 function adminView() {
   if (!state.admin) return loadingView();
@@ -87,6 +87,7 @@ function adminView() {
   else if (tab === "guests") body = adminPlayers();
   else if (tab === "audit") body = adminAudit();
   else if (tab === "invites") body = adminInvites();
+  else if (tab === "loans") body = adminLoans();
   else body = adminSettings();
 
   return `<div class="wrap page">

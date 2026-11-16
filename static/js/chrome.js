@@ -249,7 +249,7 @@ async function loadWallet() {
 }
 
 async function loadAdmin() {
-  const [overview, users, markets, announcements, audit, invites, settings] = await Promise.all([
+  const [overview, users, markets, announcements, audit, invites, settings, loans] = await Promise.all([
     api("/admin/stats"),
     api("/admin/users"),
     api("/markets"),
@@ -257,6 +257,7 @@ async function loadAdmin() {
     api("/admin/audit"),
     api("/admin/invites"),
     api("/admin/settings"),
+    api("/admin/loans"),
   ]);
   state.admin = {
     stats: overview.stats,
@@ -270,6 +271,7 @@ async function loadAdmin() {
   state.adminAudit = audit || null;
   state.adminInvites = invites || null;
   state.adminSettings = settings || null;
+  state.adminLoans = loans || null;
 }
 
 async function refreshRoute(options = {}) {

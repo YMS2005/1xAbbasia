@@ -580,6 +580,24 @@ async function handleCancelMarket(marketId) {
   });
 }
 
+async function handleAdminLoanWaive(form) {
+  const userId = Number(form.dataset.user);
+  const amount = Math.floor(Number(new FormData(form).get("amount") || 0));
+  await api(`/admin/loans/${userId}/waive`, { method: "POST", body: { amount } });
+  toast(t("loan.waived_ok"), "success");
+  form.reset();
+  await refreshRoute({ silent: true, force: true });
+}
+
+async function handleAdminLoanAdd(form) {
+  const userId = Number(form.dataset.user);
+  const amount = Math.floor(Number(new FormData(form).get("amount") || 0));
+  await api(`/admin/loans/${userId}/add`, { method: "POST", body: { amount } });
+  toast(t("loan.added_ok"), "success");
+  form.reset();
+  await refreshRoute({ silent: true, force: true });
+}
+
 async function handleClaimDaily() {
   const result = await api("/wallet/daily", { method: "POST" });
   state.user.points = result.balance;
@@ -883,6 +901,8 @@ function onSubmit(event) {
       else if (kind === "settings") await handleSettings(form);
       else if (kind === "loan-take") await handleLoanTake(form);
       else if (kind === "loan-repay") await handleLoanRepay(form);
+      else if (kind === "loan-waive") await handleAdminLoanWaive(form);
+      else if (kind === "loan-add") await handleAdminLoanAdd(form);
     } catch (error) {
       if (kind === "auth") showAuthError(errorText(error));
       else toastError(error);

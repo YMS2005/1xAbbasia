@@ -129,6 +129,7 @@ const state = {
   adminAudit: null,
   adminInvites: null,
   adminSettings: null,
+  adminLoans: null,
   adminAuditFilter: "",
   profile: null,
   hall: null,
