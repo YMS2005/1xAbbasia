@@ -174,10 +174,14 @@ function rouletteView() {
       <h2 class="panel-title">${t("casino.roulette.title")}</h2>
       <span class="muted" style="font-size:12px">${t("casino.roulette.sub")}</span>
     </div>
-    <div class="panel-pad" style="display:grid;gap:14px;justify-items:center">
-      ${rouletteWheelSvg()}
-      ${last ? `<div class="winner-strip" style="font-size:14px">#${last.number} (${last.color}) · ${t("casino.roulette.winnings")}: +${fmtNum(last.winnings)} pts</div>` : `<div class="muted">${t("casino.roulette.empty")}</div>`}
-      <div class="rl-chip-row">
+    <div class="panel-pad">
+      <div class="rl-layout">
+        <div class="rl-wheel">
+          ${rouletteWheelSvg()}
+          ${last ? `<div class="winner-strip" style="font-size:14px">#${last.number} (${last.color}) · ${t("casino.roulette.winnings")}: +${fmtNum(last.winnings)} pts</div>` : `<div class="muted">${t("casino.roulette.empty")}</div>`}
+        </div>
+        <div class="rl-side">
+          <div class="rl-chip-row">
         <label class="hint">${t("casino.roulette.chip")}</label>
         <input class="input" id="rl-chip" type="number" min="1" value="${chip}" style="max-width:120px">
         <button type="button" class="btn btn-ghost btn-sm" data-action="rl-clear">${t("casino.roulette.clear")}</button>
@@ -204,6 +208,8 @@ function rouletteView() {
       <div class="hint">${t("casino.roulette.total")}: ${fmtNum(total)} pts</div>
       <button type="button" class="btn btn-primary btn-lg btn-block" data-action="roulette-spin" ${spinning || bets.length === 0 ? "disabled" : ""}>${t("casino.roulette.spin")}</button>
       <p class="hint">${t("casino.roulette.hint")}</p>
+        </div>
+      </div>
     </div>
   </section>`;
 }
