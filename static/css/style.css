@@ -1911,6 +1911,7 @@ small { font-size: 0.82em; }
 .slot-reel.spinning { animation: reelBounce .09s linear infinite; filter: blur(1.2px); }
 @keyframes reelBounce { 0% { transform: translateY(-6px); } 50% { transform: translateY(6px); } 100% { transform: translateY(-6px); } }
 .roulette-number { animation: pop .35s var(--ease); }
+.roulette-pointer { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); font-size: 24px; color: #ffc857; text-shadow: 0 2px 4px rgba(0,0,0,.6); pointer-events: none; }
 .slot-machine { display: flex; gap: 10px; padding: 14px; border-radius: 16px; background: #0a1017; border: 1px solid var(--line-strong); }
 .slot-reel { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: 34px; }
 .roulette-result { display: grid; place-items: center; gap: 8px; padding: 18px; }

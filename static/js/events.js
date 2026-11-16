@@ -511,34 +511,37 @@ async function rouletteSpin() {
     return;
   }
   state.rouletteSpinning = true;
-  const current = state.rouletteRotation || 0;
   const result = await api("/casino/roulette/spin", { method: "POST", body: { bets } });
   await syncMe();
   const idx = ROULETTE_WHEEL.indexOf(result.number);
   const step = 360 / ROULETTE_WHEEL.length;
-  const base = ((-idx * step) % 360 + 360) % 360;
-  const delta = (base - (current % 360) + 360) % 360;
-  const target = current + delta + 360 * 5;
-  // update result immediately so the player sees the outcome, bets cleared
-  state.casinoRoulette = { number: result.number, color: result.color, winnings: result.winnings };
-  state.rouletteBets = [];
-  state.rouletteRotation = current;
+  const target = 360 * 5 - idx * step;
+  // keep bets visible during spin; show result after wheel stops
+  state.rouletteRotation = 0;
   renderAll();
   const wheel = document.querySelector(".roulette-wheel");
   if (wheel) {
     wheel.style.transition = "none";
-    wheel.style.transform = `rotate(${current}deg)`;
+    wheel.style.transform = "rotate(0deg)";
     void wheel.offsetWidth;
-    wheel.style.transition = "transform 4s cubic-bezier(0.17,0.67,0.12,0.99)";
-    wheel.style.transform = `rotate(${target}deg)`;
+    const anim = wheel.animate(
+      [{ transform: "rotate(0deg)" }, { transform: `rotate(${target}deg)` }],
+      { duration: 2500, easing: "cubic-bezier(0.17,0.67,0.12,0.99)", fill: "forwards" }
+    );
+    anim.onfinish = () => {
+      wheel.style.transform = `rotate(${target}deg)`;
+      anim.cancel();
+    };
   }
   state.rouletteRotation = target;
   setTimeout(() => {
+    state.casinoRoulette = { number: result.number, color: result.color, winnings: result.winnings };
+    state.rouletteBets = [];
     state.rouletteSpinning = false;
     renderAll();
     if (result.winnings > 0) toast(t("casino.roulette.toast.win", { n: fmtNum(result.winnings) }), "success");
     else toast(t("casino.roulette.toast.lose"), "error");
-  }, 4200);
+  }, 2700);
 }
 
 async function handleLoanTake(form) {

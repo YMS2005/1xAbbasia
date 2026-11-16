@@ -136,12 +136,14 @@ function rouletteWheelSvg() {
   // outer ring
   segs += `<circle cx="${cx}" cy="${cy}" r="${R + 6}" fill="none" stroke="#444" stroke-width="3"/>`;
   segs += `<circle cx="${cx}" cy="${cy}" r="18" fill="#222" stroke="#666" stroke-width="2"/>`;
-  return `<svg width="360" height="360" viewBox="0 0 360 360" class="roulette-wheel-svg">
-    <g class="roulette-wheel" style="transform: rotate(${state.rouletteRotation || 0}deg); transform-origin: 180px 180px; transition: transform 4s cubic-bezier(0.17,0.67,0.12,0.99);">
-      ${segs}
-    </g>
-    <polygon points="180,14 174,30 186,30" fill="#ffc857" />
-  </svg>`;
+  return `<div style="position:relative;width:360px;height:360px;">
+    <div class="roulette-wheel" style="width:360px;height:360px;transform:rotate(${state.rouletteRotation || 0}deg);transform-origin:center;transition:transform 4s cubic-bezier(0.17,0.67,0.12,0.99);">
+      <svg width="360" height="360" viewBox="0 0 360 360">
+        ${segs}
+      </svg>
+    </div>
+    <div class="roulette-pointer">▼</div>
+  </div>`;
 }
 
 function rouletteNumColor(n) {
@@ -151,7 +153,7 @@ function rouletteNumColor(n) {
 }
 
 function rouletteView() {
-  const last = state.casinoRoulette;
+  const last = state.rouletteSpinning ? null : state.casinoRoulette;
   const spinning = state.rouletteSpinning || false;
   const chip = state.rouletteChip || 10;
   const bets = state.rouletteBets || [];
@@ -204,7 +206,7 @@ function rouletteView() {
           <button type="button" class="rl-out" data-action="rl-add" data-type="column" data-value="3">Col 3 (3×)</button>
         </div>
       </div>
-      <div class="rl-placed-list">${placed || `<p class="hint">${t("casino.roulette.nobets")}</p>`}</div>
+      <div class="rl-placed-list">${spinning ? "" : (placed || `<p class="hint">${t("casino.roulette.nobets")}</p>`)}</div>
       <div class="hint">${t("casino.roulette.total")}: ${fmtNum(total)} pts</div>
       <button type="button" class="btn btn-primary btn-lg" data-action="roulette-spin" ${spinning || bets.length === 0 ? "disabled" : ""}>${t("casino.roulette.spin")}</button>
       <p class="hint">${t("casino.roulette.hint")}</p>
