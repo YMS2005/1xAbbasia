@@ -951,9 +951,12 @@ function onChange(event) {
       };
       const p = presets[target.value];
       if (p) {
+        if (marketForm.elements.category) marketForm.elements.category.value = "football";
         if (marketForm.elements.title) marketForm.elements.title.value = p.title;
+        state.mktForm.category = "football";
         state.mktForm.title = p.title;
         state.mktForm.options = p.options.slice();
+        applyFootballRule();
         renderDynOptions();
       }
     }
