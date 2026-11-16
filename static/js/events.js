@@ -511,13 +511,19 @@ async function rouletteSpin() {
     return;
   }
   state.rouletteSpinning = true;
-  renderAll();
+  const current = state.rouletteRotation || 0;
   const result = await api("/casino/roulette/spin", { method: "POST", body: { bets } });
   await syncMe();
   const idx = ROULETTE_WHEEL.indexOf(result.number);
   const step = 360 / ROULETTE_WHEEL.length;
-  const current = state.rouletteRotation || 0;
-  const target = current + 360 * 5 - idx * step;
+  const base = ((-idx * step) % 360 + 360) % 360;
+  const delta = (base - (current % 360) + 360) % 360;
+  const target = current + delta + 360 * 5;
+  // update result immediately so the player sees the outcome, bets cleared
+  state.casinoRoulette = { number: result.number, color: result.color, winnings: result.winnings };
+  state.rouletteBets = [];
+  state.rouletteRotation = current;
+  renderAll();
   const wheel = document.querySelector(".roulette-wheel");
   if (wheel) {
     wheel.style.transition = "transform 4s cubic-bezier(0.17,0.67,0.12,0.99)";
@@ -525,8 +531,6 @@ async function rouletteSpin() {
   }
   state.rouletteRotation = target;
   setTimeout(() => {
-    state.casinoRoulette = { number: result.number, color: result.color, winnings: result.winnings };
-    state.rouletteBets = [];
     state.rouletteSpinning = false;
     renderAll();
     if (result.winnings > 0) toast(t("casino.roulette.toast.win", { n: fmtNum(result.winnings) }), "success");
